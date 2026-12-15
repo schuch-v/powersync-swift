@@ -3,29 +3,6 @@
 
 import PackageDescription
 
-#if os(Linux)
-// The Linux package exposes only the core. The SDK's Apple targets use the
-// upstream XCFramework and have their own SQLite integration.
-let package = Package(
-    name: "PowerSync",
-    products: [
-        .library(name: "PowerSyncSQLiteCore", targets: ["PowerSyncSQLiteCore"])
-    ],
-    targets: [
-        // Local packaging proof. At release, replace the path with the
-        // published artifact URL and its SwiftPM checksum.
-        .binaryTarget(
-            name: "PowerSyncLinuxCore",
-            path: ".build/PowerSyncLinuxCore.artifactbundle.zip"
-        ),
-        .target(
-            name: "PowerSyncSQLiteCore",
-            dependencies: ["PowerSyncLinuxCore"],
-            linkerSettings: [.linkedLibrary("sqlite3"), .linkedLibrary("dl")]
-        )
-    ]
-)
-#else
 let packageName = "PowerSync"
 
 // Set this to the absolute path of your powersync-sqlite-core checkout if you want to use a
@@ -130,4 +107,3 @@ let package = Package(
         )
     ] + conditionalTargets
 )
-#endif
