@@ -6,6 +6,11 @@ for [static library binary targets][se-0482], `unzip`, a C toolchain, and
 system SQLite 3.44 or later with development headers. The Swift SDK and its
 XCFramework dependency are selected as before on Apple hosts.
 
+On Linux x86-64, a separate SwiftPM consumer linked and ran in debug and
+release with Swift 6.4.3 and SQLite 3.46.1. On AArch64 (arm64), validation
+was limited to packaging and a relocatable partial link of the archive; no
+Swift final link or runtime was tested. No Apple build or runtime was tested.
+
 ## Generate the local artifact
 
 From the SDK checkout, with Python 3.9 or later:
