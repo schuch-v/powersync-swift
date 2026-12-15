@@ -1,0 +1,70 @@
+{
+  "runtimeCrates": {
+    "bytes@1.12.1": ["fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04", ["LICENSE"]],
+    "cfg-if@1.0.4": ["9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801", ["LICENSE-MIT"]],
+    "const_format@0.2.36": ["4481a617ad9a412be3b97c5d403fef8ed023103368908b9c50af598ff467cc1e", ["LICENSE-ZLIB.md"]],
+    "getrandom@0.4.3": ["300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099", ["LICENSE-MIT"]],
+    "itoa@1.0.18": ["8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682", ["LICENSE-MIT"]],
+    "konst@0.2.20": ["128133ed7824fcd73d6e7b17957c5eb7bacb885649bd8c69708b2331a10bcefb", ["LICENSE-ZLIB.md"]],
+    "konst_macro_rules@0.2.19": ["a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37", ["LICENSE-ZLIB.md"]],
+    "libc@0.2.189": ["3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2", ["LICENSE-MIT"]],
+    "memchr@2.8.3": ["cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98", ["COPYING", "LICENSE-MIT"]],
+    "num-traits@0.2.19": ["071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841", ["LICENSE-MIT"]],
+    "rustc-hash@2.1.3": ["6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d", ["LICENSE-MIT"]],
+    "serde@1.0.229": ["4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba", ["LICENSE-MIT"]],
+    "serde_core@1.0.229": ["67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48", ["LICENSE-MIT"]],
+    "serde_json@1.0.151": ["c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14", ["LICENSE-MIT"]],
+    "serde_with@3.22.0": ["ee78f1fbe43ac4a0e47aadb3dbd357b69eb0d3793e948624cd03dd2750ab1c0a", ["LICENSE-MIT"]],
+    "thiserror@2.0.20": ["ec86235f5fcc2a73650310756d2ac5b138a5780bbbdfae3eeccec992c435ba4f", ["LICENSE-MIT"]],
+    "uuid@1.24.0": ["bf3923a6f5c4c6382e0b653c4117f48d631ea17f38ed86e2a828e6f7412f5239", ["LICENSE-MIT"]],
+    "zmij@1.0.23": ["29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b", ["LICENSE-MIT"]]
+  },
+  "codeGenerators": {
+    "bindgen@0.72.1": ["993776b509cfb49c750f11b8f07a46fa23e0a1386ffc01fb1e7d343efc387895", ["LICENSE"]],
+    "const_format_proc_macros@0.2.34": ["1d57c2eccfb16dbac1f4e61e206105db5820c9d26c3c472bc17c774259ef7744", ["LICENSE-ZLIB.md"]],
+    "num-derive@0.3.3": ["876a53fff98e03a936a674b29568b0e605f06b29372c2489ff4de23f1949743d", ["LICENSE-MIT"]],
+    "num-derive@0.4.2": ["ed3955f1a9c7c0c15e092f9c887db08b1fc683305fdf6eb6684f22555355e202", ["LICENSE-MIT"]],
+    "serde_derive@1.0.229": ["e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348", ["LICENSE-MIT"]],
+    "serde_with_macros@3.22.0": ["8705578779c2b6bd90d84d66eb2e206b708b1a4d7b9f17641b293545bf1c7e46", ["LICENSE-MIT"]],
+    "thiserror-impl@2.0.20": ["bc04cd3e1236dd4a98afca4569f2deb3f120e5422a4023be2cb683f8486292af", ["LICENSE-MIT"]]
+  },
+  "rustSource": {
+    "url": "https://static.rust-lang.org/dist/2026-04-10/rust-src-nightly.tar.xz",
+    "sha256": "ce32db158d6c18b440ef8e933d71fc21d3129adb9986496bb4f55968e5e9ee70",
+    "commit": "f5eca4fcfa908d1e038afd19c6e746f075859130",
+    "noticeFiles": [
+      "COPYRIGHT",
+      "LICENSE-MIT",
+      "LICENSE-APACHE",
+      "library/compiler-builtins/LICENSE.txt",
+      "library/compiler-builtins/libm/LICENSE.txt",
+      "library/portable-simd/LICENSE-MIT",
+      "library/stdarch/LICENSE-MIT",
+      "library/stdarch/crates/core_arch/LICENSE-MIT"
+    ],
+    "noticeSourceTrees": [
+      "library/alloc/",
+      "library/compiler-builtins/compiler-builtins/",
+      "library/compiler-builtins/libm/",
+      "library/core/",
+      "library/panic_abort/",
+      "library/portable-simd/",
+      "library/rustc-std-workspace-core/",
+      "library/stdarch/crates/core_arch/"
+    ]
+  },
+  "individualFiles": {
+    "rust/LLVM-exception.txt": [
+      "https://raw.githubusercontent.com/rust-lang/rust/f5eca4fcfa908d1e038afd19c6e746f075859130/LICENSES/LLVM-exception.txt",
+      "e34c58338bd89d43e709e226610d8f32b3e3c47f4ad9a99a8dc1d4ac7842488e"
+    ],
+    "rust/Unicode-3.0.txt": [
+      "https://raw.githubusercontent.com/rust-lang/rust/f5eca4fcfa908d1e038afd19c6e746f075859130/LICENSES/Unicode-3.0.txt",
+      "f5062c9a188d81dfe66b56db4182dcf9e4b17c0d9b0d311a8e20b3a1b075c443"
+    ],
+    "rust/compiler-rt/CREDITS.TXT": [
+      "https://raw.githubusercontent.com/rust-lang/llvm-project/1cb4e3833c1919c2e6fb579a23ac0e2b22587b7e/compiler-rt/CREDITS.TXT",
+      "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461"
+    ]
+  }
+}
