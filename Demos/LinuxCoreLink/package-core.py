@@ -6,6 +6,8 @@ import io
 import json
 import os
 from pathlib import Path
+import re
+import tarfile
 import tempfile
 from urllib.request import urlopen
 from zipfile import ZipFile, ZipInfo
@@ -16,6 +18,8 @@ RELEASE = f"https://github.com/powersync-ja/powersync-sqlite-core/releases/downl
 SOURCE = f"https://raw.githubusercontent.com/powersync-ja/powersync-sqlite-core/{CORE_COMMIT}"
 HERE = Path(__file__).resolve().parent
 BUNDLE = "PowerSyncLinuxCore.artifactbundle"
+LEADING_COMMENTS = re.compile(rb"(?:\s+|//[^\r\n]*|/\*.*?\*/)+", re.DOTALL)
+NOTICE_MARKER = re.compile(rb"copyright|spdx-license|/\* origin:", re.IGNORECASE)
 
 ARCHIVES = {
     "x86_64-unknown-linux-gnu": (
@@ -39,6 +43,77 @@ def verify(data, expected_sha, name):
 def download(url, expected_sha):
     with urlopen(url, timeout=60) as response:
         return verify(response.read(), expected_sha, url)
+
+
+def source_notices(archive, root, source_trees):
+    """Keep verbatim leading attribution comments with their source paths."""
+    notices = {}
+    for member in archive.getmembers():
+        relative = member.name.removeprefix(root)
+        if not member.isfile() or not relative.endswith(".rs") or not relative.startswith(source_trees):
+            continue
+        header = LEADING_COMMENTS.match(archive.extractfile(member).read())
+        if header and NOTICE_MARKER.search(header[0]):
+            notices[relative] = header[0]
+    return b"".join(
+        f"--- {path} ---\n".encode() + header + b"\n\n"
+        for path, header in sorted(notices.items())
+    )
+
+
+def crate_notices(crates):
+    files = {}
+    for package, (sha, notice_paths) in crates.items():
+        name, version = package.split("@")
+        root = f"{name}-{version}/"
+        data = download(f"https://static.crates.io/crates/{name}/{name}-{version}.crate", sha)
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+            for path in notice_paths:
+                files[f"licenses/crates/{root}{path}"] = archive.extractfile(root + path).read()
+            notices = source_notices(archive, root, ("src/",))
+            if notices:
+                files[f"licenses/crates/{root}source-notices.txt"] = notices
+    return files
+
+
+def rust_notices(source):
+    data = download(source["url"], source["sha256"])
+    prefix = "rust-src-nightly/"
+    library_root = prefix + "rust-src/lib/rustlib/src/rust/"
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as archive:
+        commit = archive.extractfile(prefix + "git-commit-hash").read().decode().strip()
+        if commit != source["commit"]:
+            raise ValueError(f"Unexpected rust-src commit: {commit}")
+        files = {}
+        for path in source["noticeFiles"]:
+            root = library_root if path.startswith("library/") else prefix
+            files[f"licenses/rust/{path}"] = archive.extractfile(root + path).read()
+        files["licenses/rust/source-notices.txt"] = source_notices(
+            archive, library_root, tuple(source["noticeSourceTrees"])
+        )
+    return files
+
+
+def third_party_notices(sbom):
+    manifest = (HERE / "notice-sources.json").read_bytes()
+    sources = json.loads(manifest)
+    runtime = sources["runtimeCrates"]
+    registry_components = {
+        f"{component['name']}@{component['version']}"
+        for component in json.loads(sbom)["components"]
+        if component["purl"].startswith("pkg:cargo/") and component["name"] != "powersync_sqlite_nostd"
+    }
+    if registry_components != set(runtime):
+        raise ValueError(f"Runtime notice inventory disagrees with SBOM: {registry_components ^ set(runtime)}")
+    files = {
+        "THIRD-PARTY-NOTICES.md": (HERE / "THIRD-PARTY-NOTICES.md").read_bytes(),
+        "licenses/sources.json": manifest,
+    }
+    files.update(crate_notices(runtime | sources["codeGenerators"]))
+    files.update(rust_notices(sources["rustSource"]))
+    for path, (url, sha) in sources["individualFiles"].items():
+        files[f"licenses/{path}"] = download(url, sha)
+    return files
 
 
 def bundle_files():
@@ -88,6 +163,7 @@ def bundle_files():
         },
     }
     files["info.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
+    files.update(third_party_notices(files["bom.json"]))
     return files
 
 

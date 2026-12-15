@@ -6,7 +6,7 @@ Apple XCFramework dependency are unchanged.
 
 ## Run on Linux x86-64
 
-With Swift 6.4, Python 3, `unzip`, a C toolchain, and SQLite development
+With Swift 6.4, Python 3.9 or later, `unzip`, a C toolchain, and SQLite development
 headers/libraries (SQLite 3.44 or later):
 
 ```sh
@@ -65,8 +65,9 @@ SQLite 3.46.1: powersync_rs_version() = 0.5.5/06ed37df
   `f28c7dc641ac13a6085918a885e545b84dd1ecd013fa8d45ae41026070fe0c0f`)
   supplies `libpowersync_x64.linux.a` and `libpowersync_aarch64.linux.a`.
 - `package-core.py` pins the SHA-256 of every download and both extracted
-  archives. It writes the variant metadata and produces a deterministic local
-  ZIP with SHA-256 `1c7449b54c1fa1a31b2a106181b7516638e73291d22f97ea2a6605586d964826`.
+  archives. Two generations of the notice-bearing ZIP produced identical bytes
+  and SwiftPM reported SHA-256
+  `2bbce54e12ef5de6621ee864152e555e56c5501bb54a5ebcc05f305eec898845`.
   Both `.a` files verified against GitHub's upstream build provenance for the
   exact release tag and source commit.
 
@@ -106,27 +107,50 @@ and `-ldl` on Debian 13. The AArch64 archive was packaged and inspected, and
 its members successfully combined with `ld.lld -r --whole-archive`; there was
 no arm64 Swift build or runtime test. Apple and Linux CI were not run.
 
-## Redistribution
+## Redistribution notices
 
-The core's [Apache-2.0 license][license] §4 requires accompanying the distributed
-work with the license, retaining applicable notices, and marking modified files
-where applicable. The generated ZIP includes the upstream `LICENSE`, `NOTICE`
-(Journey Mobile copyright), and release CycloneDX `bom.json`. The `.a` files
-are copied byte for byte.
+The ZIP preserves the core's [Apache-2.0 license][license], upstream `NOTICE`
+and release `bom.json` alongside the original `.a` bytes. It also contains
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the original crate and Rust
+runtime license texts under `licenses/`, plus marked source attribution
+headers. [notice-sources.json](notice-sources.json) pins those inputs and is
+included in the ZIP at `licenses/sources.json`. The notices explain the license
+choices and which entries are included conservatively.
 
-The upstream SBOM inventories dependencies. Before distributing an artifact,
-collect the applicable copyright and license texts for linked crates using the
-tagged `Cargo.lock` (including MIT and Zlib dependencies and the selected terms
-for dual-licensed crates). Also cover Rust runtime code from the nightly
-`build-std` build: the upstream toolchain pin `nightly-2026-04-10` resolves to
-Rust commit `f5eca4fcfa908d1e038afd19c6e746f075859130`. At that revision, `core`,
-`alloc`, and `panic_abort` declare `MIT OR Apache-2.0`; [compiler-builtins][],
-whose objects appear in both archives, declares
-`MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)`.
-The local ZIP has not had that redistribution review.
+The archive inputs were matched to the release attestation and Linux job log.
+To reproduce the crate graph from the tagged core source with the pinned Rust
+toolchain, run this for each triple:
+
+```sh
+for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+  cargo tree --locked -p powersync_loadable --target "$triple" \
+    --features nightly --edges normal,no-proc-macro --format '{p};{l}'
+done
+```
+
+## Core-only SDK consumer wiring
+
+For a separate consumer, have the SDK fork expose a core-only library product,
+for example `PowerSyncSQLiteCore`, backed on Linux by a thin Swift or C target
+that depends on the SE-0482 `PowerSyncLinuxCore` binary target, declares `dl`,
+and exposes the SQLite registration function. The target needs the same SQLite
+interface as its caller. The product graph need not include `PowerSync`,
+`PowerSyncGRDB`, or the rest of the SDK Swift sources. Keep the
+existing core XCFramework route for Apple; the SDK manifest must only select
+the Linux binary on Linux. A separate core-only package in the fork can also
+give the Linux smoke target a Swift 6.4 manifest without changing the existing
+SDK manifest's tools version.
+
+For local validation, a consumer smoke target can take the fork or its
+core-only package by `.package(path:)` and depend on the core-only library
+product explicitly. Its job is to register the extension, open SQLite, and
+query `powersync_rs_version()`. A separate scratch SwiftPM consumer using
+`.package(path:)` and `.product(name: "PowerSyncSQLiteCore", ...)` returned
+`0.5.5/06ed37df` on Linux x86-64 with the exact notice-bearing ZIP.
+Switch to a commit-pinned fork and a checksum-pinned release asset only once
+those exist. SDK platform work and shared-SQLite integration are separate steps.
 
 [se-0482]: https://github.com/swiftlang/swift-evolution/blob/main/proposals/0482-swiftpm-static-library-binary-target-non-apple-platforms.md
 [release]: https://github.com/powersync-ja/powersync-sqlite-core/releases/tag/v0.5.5
 [linux-build]: https://github.com/powersync-ja/powersync-sqlite-core/blob/v0.5.5/tool/build_linux.sh
 [license]: https://github.com/powersync-ja/powersync-sqlite-core/blob/v0.5.5/LICENSE
-[compiler-builtins]: https://github.com/rust-lang/rust/blob/f5eca4fcfa908d1e038afd19c6e746f075859130/library/compiler-builtins/compiler-builtins/Cargo.toml
