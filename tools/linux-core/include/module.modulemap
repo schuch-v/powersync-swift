@@ -1,0 +1,4 @@
+module PowerSyncLinuxCore {
+    header "powersync.h"
+    export *
+}
