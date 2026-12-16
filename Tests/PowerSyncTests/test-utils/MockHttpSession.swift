@@ -1,5 +1,8 @@
 import AsyncAlgorithms
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import PowerSync
 import Testing
 
@@ -36,7 +39,7 @@ final class MockHttpSession: PowerSyncUrlSession {
         try #require(request.url?.path == "/sync/stream")
 
         let channel = try await handleSyncLines(request)
-        let response = HTTPURLResponse(url: request.url!, mimeType: "application/x-ndjson", expectedContentLength: 0, textEncodingName: "utf-8")
+        let response = HTTPURLResponse.mock(url: request.url!, mimeType: "application/x-ndjson")
 
         return (response, ChunksToBytes(stream: channel))
     }
@@ -61,7 +64,7 @@ final class MockHttpSession: PowerSyncUrlSession {
             switch try await checkpointRequestHook(checkpointRequest) {
             case .checkpointRequestId(let checkpointRequestId):
                 let responseData = try encodeCheckpointRequestResponse(checkpointRequestId)
-                let response = HTTPURLResponse(url: request.url!, mimeType: "application/json", expectedContentLength: responseData.count, textEncodingName: "utf-8")
+                let response = HTTPURLResponse.mock(url: request.url!, mimeType: "application/json")
                 return (response, responseData)
             case .statusCode(let statusCode):
                 let response = HTTPURLResponse(url: request.url!, statusCode: statusCode, httpVersion: nil, headerFields: nil)!
@@ -73,7 +76,7 @@ final class MockHttpSession: PowerSyncUrlSession {
             let checkpoint = writeCheckpoint
             let body = WriteCheckpointResponse(data: WriteCheckpointData(write_checkpoint: Int64(checkpoint)))
             let data = try StreamingSyncClient.jsonEncoder.encode(body)
-            let response = HTTPURLResponse(url: request.url!, mimeType: "application/json", expectedContentLength: data.count, textEncodingName: "utf-8")
+            let response = HTTPURLResponse.mock(url: request.url!, mimeType: "application/json")
             return (response, data)
         default:
             throw PowerSyncError.operationFailed(message: "Unsupported mock request path: \(path)")
@@ -85,6 +88,18 @@ final class MockHttpSession: PowerSyncUrlSession {
             data: CheckpointRequestResponseData(checkpoint_request_id: checkpointRequestId)
         )
         return try StreamingSyncClient.jsonEncoder.encode(response)
+    }
+}
+
+extension HTTPURLResponse {
+    /// A successful response of the given type.
+    static func mock(url: URL, mimeType: String) -> HTTPURLResponse {
+#if canImport(Darwin)
+        HTTPURLResponse(url: url, mimeType: mimeType, expectedContentLength: 0, textEncodingName: "utf-8")
+#else
+        // Linux derives `mimeType` from the `Content-Type` header.
+        HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": mimeType])!
+#endif
     }
 }
 

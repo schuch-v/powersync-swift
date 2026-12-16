@@ -1,5 +1,6 @@
 import AsyncAlgorithms
 import Foundation
+import Observation
 @testable import PowerSync
 import Testing
 
