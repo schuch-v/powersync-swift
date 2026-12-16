@@ -1,12 +1,18 @@
+import Foundation
+#if canImport(OSLog)
 import OSLog
+#endif
 
 /// A log writer which prints to the standard output
 ///
 /// This writer uses `os.Logger` on iOS/macOS/tvOS/watchOS 14+ and falls back to `print` for earlier versions.
+/// On Linux it always uses `print`; `subsystem` and `category` are only used by `os.Logger`.
 public final class PrintLogWriter: LogWriterProtocol {
+#if canImport(OSLog)
     private let subsystem: String
     private let category: String
     private let logger: Sendable?
+#endif
 
     /// Creates a new PrintLogWriter
     /// - Parameters:
@@ -15,6 +21,7 @@ public final class PrintLogWriter: LogWriterProtocol {
     public init(subsystem: String = Bundle.main.bundleIdentifier ?? "com.powersync.logger",
                 category: String = "default")
     {
+#if canImport(OSLog)
         self.subsystem = subsystem
         self.category = category
 
@@ -23,6 +30,7 @@ public final class PrintLogWriter: LogWriterProtocol {
         } else {
             logger = nil
         }
+#endif
     }
 
     /// Logs a message with a given severity and optional tag.
@@ -34,6 +42,7 @@ public final class PrintLogWriter: LogWriterProtocol {
         let tagPrefix = tag.map { !$0.isEmpty ? "[\($0)] " : "" } ?? ""
         let formattedMessage = "\(tagPrefix)\(message)"
 
+#if canImport(OSLog)
         if #available(iOS 14.0, macOS 11.0, tvOS 14.0, watchOS 7.0, *) {
             guard let logger = logger as? Logger else { return }
 
@@ -52,6 +61,9 @@ public final class PrintLogWriter: LogWriterProtocol {
         } else {
             print("\(severity.stringValue): \(formattedMessage)")
         }
+#else
+        print("\(severity.stringValue): \(formattedMessage)")
+#endif
     }
 }
 

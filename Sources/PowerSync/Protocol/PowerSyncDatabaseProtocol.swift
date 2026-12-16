@@ -13,10 +13,13 @@ public struct SyncClientConfiguration: Sendable {
     /// - SeeAlso: `SyncRequestLoggerConfiguration` for configuration options
     public let requestLogger: SyncRequestLoggerConfiguration?
 
+#if canImport(Darwin)
     /// The URL session to use when connecting to the PowerSync service.
     ///
     /// Customizing this may be convenient to add additional headers or to otherwise alter requests
     /// sent by the PowerSync Swift SDK.
+    ///
+    /// This is not available on Linux, where the SDK uses its own HTTP transport.
     public var urlSession: URLSession
 
     /// Creates a new sync client configuration.
@@ -29,6 +32,17 @@ public struct SyncClientConfiguration: Sendable {
         self.requestLogger = requestLogger
         self.urlSession = urlSession
     }
+#else
+    /// Creates a new sync client configuration.
+    ///
+    /// Linux has no `URLSession` to customize: the SDK always uses its own HTTP transport.
+    /// - Parameter requestLogger: Optional network logger configuration
+    public init(
+        requestLogger: SyncRequestLoggerConfiguration? = nil
+    ) {
+        self.requestLogger = requestLogger
+    }
+#endif
 }
 
 /// Selects the service checkpoint mechanism used by a PowerSync connection.

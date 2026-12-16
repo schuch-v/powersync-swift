@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import PowerSync
 
 /// Uses the [PowerSync Node.js demo backend](https://github.com/powersync-ja/powersync-nodejs-backend-todolist-demo)

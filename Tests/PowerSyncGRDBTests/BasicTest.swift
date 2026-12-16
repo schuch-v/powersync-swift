@@ -4,7 +4,7 @@
 
 import XCTest
 
-struct User: Codable, Identifiable, FetchableRecord, PersistableRecord {
+struct User: Codable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
     var id: String
     var name: String
 
@@ -358,9 +358,12 @@ final class GRDBTests: XCTestCase {
             parameters: ["a user"]
         )
 
+        // GRDB repeats the initial value of a pool observation on platforms without WAL snapshots
+        // (Linux). Without removing duplicates that repeat would be read here as the value after
+        // the clear.
         var events = ValueObservation.tracking {
             try User.order(User.Columns.name.asc).fetchAll($0)
-        }.values(in: pool).makeAsyncIterator()
+        }.removeDuplicates().values(in: pool).makeAsyncIterator()
         let first = try await events.next()
         XCTAssertEqual(first?.count, 1)
 

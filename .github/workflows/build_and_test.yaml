@@ -40,3 +40,42 @@ jobs:
         run: xcodebuild test -scheme PowerSync-Package -destination "platform=watchOS Simulator,arch=arm64,name=Apple Watch Ultra 3 (49mm)"
       - name: Test on tvOS simulator
         run: xcodebuild test -scheme PowerSync-Package -destination "platform=tvOS Simulator,arch=arm64,name=Apple TV"
+
+  linux:
+    name: Build and test on Linux (Swift ${{ matrix.swift-version }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest toolchain the package supports, and the current one. Both run in the
+          # official Swift image for Ubuntu 24.04, pinned by digest.
+          - swift-version: "6.2.3"
+            image: docker.io/library/swift@sha256:6dd90eb2359663a2cde8f03e9951f488b23134b3b8fce20e9dcb6cada75dd803
+          - swift-version: "6.4.3"
+            image: docker.io/library/swift@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    container:
+      image: ${{ matrix.image }}
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the Swift version
+        run: swift --version | grep -F "Swift version ${{ matrix.swift-version }}"
+      - name: Install system packages
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libsqlite3-dev zlib1g-dev unzip
+
+      - name: Test with strict concurrency
+        run: |
+          swift build -Xswiftc -strict-concurrency=complete
+          swift test -Xswiftc -strict-concurrency=complete
+
+      # The test suite only compiles in debug mode (it uses a debug-only test hook), so release
+      # is covered by building every product. One toolchain is enough for that.
+      - name: Build in release mode
+        if: matrix.swift-version == '6.4.3'
+        run: swift build -c release

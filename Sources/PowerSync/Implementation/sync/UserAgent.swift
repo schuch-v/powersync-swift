@@ -13,6 +13,8 @@ func userAgent() async -> String {
     let osName = "iOS"
 #elseif os(tvOS)
     let osName = "tvOS"
+#elseif os(Linux)
+    let osName = "Linux"
 #else
     let osName = "unknown"
 #endif
