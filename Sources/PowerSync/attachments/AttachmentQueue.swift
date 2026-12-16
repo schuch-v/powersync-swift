@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 /// Default name of the attachments table
@@ -283,7 +282,6 @@ public actor AttachmentQueue: AttachmentQueueProtocol {
     public let attachmentsService: AttachmentServiceProtocol
 
     private var syncStatusTask: Task<Void, Error>?
-    private var cancellables = Set<AnyCancellable>()
 
     /// Indicates whether the queue has been closed
     public private(set) var closed: Bool = false
@@ -293,8 +291,10 @@ public actor AttachmentQueue: AttachmentQueueProtocol {
 
     private let _getLocalUri: @Sendable (_ filename: String) async -> String
 
-    private let initializedSubject = PassthroughSubject<Result<Void, Error>, Never>()
+    private let initialized = BroadcastStream<Result<Void, Error>>()
     private var initializationResult: Result<Void, Error>?
+
+    private var waitForInitRegistrationHook: (@Sendable () -> Void)?
 
     /// Initializes the attachment queue
     /// - Parameters match the stored properties
@@ -361,30 +361,29 @@ public actor AttachmentQueue: AttachmentQueueProtocol {
         }
     }
 
+    /// Internal seam for tests: the queue calls `hook` on itself each time ``waitForInit()`` has
+    /// registered a waiter, before it looks for a result.
+    func setWaitForInitRegistrationHook(_ hook: (@Sendable () -> Void)?) {
+        waitForInitRegistrationHook = hook
+    }
+
     /// Actor isolated method to set the initialization result
     private func setInitializedResult(_ result: Result<Void, Error>) {
         initializationResult = result
-        initializedSubject.send(result)
+        initialized.dispatch(event: result)
     }
 
     public func waitForInit() async throws {
-        if let isInitialized = initializationResult {
-            switch isInitialized {
-            case .success:
-                return
-            case let .failure(error):
-                throw error
-            }
+        // Subscribe before checking the stored result, so one that arrives in between is not missed.
+        let results = initialized.subscribe()
+        waitForInitRegistrationHook?()
+        if let result = initializationResult {
+            return try result.get()
         }
 
         // Wait for the result asynchronously
-        for try await result in initializedSubject.values {
-            switch result {
-            case .success:
-                return
-            case let .failure(error):
-                throw error
-            }
+        for await result in results {
+            return try result.get()
         }
     }
 

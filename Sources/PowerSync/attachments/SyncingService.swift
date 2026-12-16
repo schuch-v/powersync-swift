@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 /// A service that synchronizes attachments between local and remote storage.
@@ -33,8 +32,7 @@ public actor SyncingService: SyncingServiceProtocol {
     private let getLocalUri: @Sendable (String) async -> String
     private let errorHandler: SyncErrorHandler?
     private let syncThrottle: TimeInterval
-    private var cancellables = Set<AnyCancellable>()
-    private let syncTriggerSubject = PassthroughSubject<Void, Never>()
+    private let syncTrigger = BroadcastStream<Void>()
     private var periodicSyncTimer: Timer?
     private var syncTask: Task<Void, Never>?
     let logger: any LoggerProtocol
@@ -98,11 +96,6 @@ public actor SyncingService: SyncingServiceProtocol {
         // Wait for the task to actually complete
         _ = await syncTask?.value
         syncTask = nil
-
-        for cancellable in cancellables {
-            cancellable.cancel()
-        }
-        cancellables.removeAll()
     }
 
     /// Cleans up internal resources and cancels any ongoing syncing.
@@ -116,7 +109,7 @@ public actor SyncingService: SyncingServiceProtocol {
     /// Triggers a sync operation. Can be called manually.
     public func triggerSync() async throws {
         try guardClosed()
-        syncTriggerSubject.send(())
+        syncTrigger.dispatch(event: ())
     }
 
     /// Deletes attachments marked as archived that exist on local storage.
@@ -138,36 +131,34 @@ public actor SyncingService: SyncingServiceProtocol {
         }
     }
 
-    private func createSyncTrigger() -> AsyncStream<Void> {
-        AsyncStream<Void> { continuation in
-            let cancellable = syncTriggerSubject
-                .throttle(
-                    for: .seconds(syncThrottle),
-                    scheduler: DispatchQueue.global(),
-                    latest: true
-                )
-                .sink { _ in continuation.yield(()) }
-
-            self.cancellables.insert(cancellable)
-        }
-    }
-
     /// Sets up the main attachment syncing pipeline and starts watching for changes.
     private func setupSyncFlow(period: TimeInterval) {
+        // Subscribe before the tasks start so that a trigger sent in between is not lost. Only
+        // the newest pending trigger is kept: triggers that arrive during a sync are merged into
+        // the next run instead of queueing up.
+        let triggers = syncTrigger.subscribe(bufferingPolicy: .bufferingNewest(1))
+
         syncTask = Task {
             do {
                 try await withThrowingTaskGroup(of: Void.self) { group in
                     // Handle sync trigger events
                     group.addTask {
-                        let syncTrigger = await self.createSyncTrigger()
-
-                        for await _ in syncTrigger {
+                        for await _ in triggers {
                             try Task.checkCancellation()
+                            let startedAt = DispatchTime.now()
 
                             try await self.attachmentsService.withContext { context in
                                 let attachments = try await context.getActiveAttachments()
                                 try await self.handleSync(context: context, attachments: attachments)
                                 _ = try await self.deleteArchivedAttachments(context)
+                            }
+
+                            // Throttle: triggers that arrived while syncing, or before the
+                            // throttle interval elapsed, are part of the next merged trigger.
+                            let elapsedNanoseconds = DispatchTime.now().uptimeNanoseconds - startedAt.uptimeNanoseconds
+                            let elapsed = Double(elapsedNanoseconds) / 1_000_000_000
+                            if elapsed < self.syncThrottle {
+                                try await sleepForSeconds(seconds: self.syncThrottle - elapsed)
                             }
                         }
                     }
@@ -176,7 +167,7 @@ public actor SyncingService: SyncingServiceProtocol {
                     group.addTask {
                         for try await _ in try await self.attachmentsService.watchActiveAttachments() {
                             try Task.checkCancellation()
-                            await self._triggerSyncSubject()
+                            await self.dispatchSyncTrigger()
                         }
                     }
 
@@ -279,9 +270,9 @@ public actor SyncingService: SyncingServiceProtocol {
         }
     }
 
-    /// Small actor isolated method to trigger the sync subject
-    private func _triggerSyncSubject() {
-        syncTriggerSubject.send(())
+    /// Small actor isolated method to dispatch a sync trigger
+    private func dispatchSyncTrigger() {
+        syncTrigger.dispatch(event: ())
     }
 
     /// Deletes an attachment from remote and local storage.
