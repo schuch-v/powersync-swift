@@ -82,13 +82,20 @@ final class AsyncConnectionPool: SQLiteConnectionPoolProtocol {
     /// cannot be detected from the path alone.
     private let updateLog: CrossProcessUpdateLog?
 
-    init(location: DatabaseLocation, logger: any LoggerProtocol, initialStatements: [String] = []) {
+    /// - Parameter crossProcessSignal: The signal announcing this pool's writes to other
+    ///   processes, instead of one made for the database's path. Tests pass their own.
+    init(
+        location: DatabaseLocation,
+        logger: any LoggerProtocol,
+        initialStatements: [String] = [],
+        crossProcessSignal: CrossProcessChangeSignal? = nil
+    ) {
         self.location = location
         self.logger = logger
         self.initialStatements = initialStatements
-        self.updateLog = location.sharedPath.map {
+        self.updateLog = location.sharedPath.map { sharedPath in
             CrossProcessUpdateLog(
-                signal: CrossProcessChangeSignal(databasePath: $0, logger: logger),
+                signal: crossProcessSignal ?? CrossProcessChangeSignal(databasePath: sharedPath, logger: logger),
                 logger: logger
             )
         }
@@ -292,7 +299,9 @@ final class AsyncConnectionPool: SQLiteConnectionPoolProtocol {
         // within that window proves nothing we still need was pruned. A longer gap does not
         // mean we lost anything (an idle database prunes nothing either, since pruning happens
         // on writes), but we cannot tell, so we re-query everything once and then go back to
-        // precise updates.
+        // precise updates. Signals are event-driven, so an idle database takes this path on its
+        // first signal after a quiet period; that one broad re-query is kept on purpose, since
+        // it also covers signals that never arrived.
         let mightHaveMissed = gap.map { $0 > Double(CrossProcessUpdateLog.retentionSeconds) } ?? true
 
         do {

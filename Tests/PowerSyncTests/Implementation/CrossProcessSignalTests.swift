@@ -54,6 +54,32 @@ struct CrossProcessSignalTests {
         try await writerSide.close(deleteDatabase: true)
     }
 
+    /// The SDK creates no files of its own next to a shared database, and deleting the database
+    /// removes only the database's own files.
+    @Test func leavesFilesNextToTheDatabaseUntouched() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cross-signal-siblings-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let siblings = ["app.db-powersync-signal": "not ours", "app.db.notes": "keep me"]
+        for (name, contents) in siblings {
+            try Data(contents.utf8).write(to: directory.appendingPathComponent(name))
+        }
+
+        let db = Self.makeDatabase(path: directory.appendingPathComponent("app.db").path)
+        _ = try await db.execute(sql: "INSERT INTO item (id, title) VALUES (uuid(), ?)", parameters: ["x"])
+        try await db.close(deleteDatabase: true)
+
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+        let message = "only the database's own files should have been created and deleted"
+        #expect(remaining == siblings.keys.sorted(), Comment(rawValue: message))
+        for (name, contents) in siblings {
+            let url = directory.appendingPathComponent(name)
+            #expect(try String(contentsOf: url, encoding: .utf8) == contents)
+        }
+    }
+
     @available(iOS 16, macOS 13, watchOS 9, tvOS 16, *)
     @Test(.timeLimit(.minutes(1)))
     func externalChangeMarkerMatchesEveryWatchedTable() async throws {
