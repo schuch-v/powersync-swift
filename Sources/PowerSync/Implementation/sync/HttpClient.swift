@@ -1,6 +1,13 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
-/// A protocol exposing parts of ``URLSession`` so that it can be mocked in tests.
+/// The HTTP transport used by the sync client, exposing the parts of ``URLSession`` it needs so
+/// that they can be mocked in tests.
+///
+/// `URLSession` is the transport on Apple platforms. Linux uses an AsyncHTTPClient-backed
+/// transport instead.
 protocol PowerSyncUrlSession: Sendable where Response: AsyncSequence, Response: Sendable, Response.Element == UInt8 {
     associatedtype Response
 
@@ -13,7 +20,7 @@ protocol PowerSyncUrlSession: Sendable where Response: AsyncSequence, Response: 
     func readFully(request: URLRequest) async throws -> (HTTPURLResponse, Data)
 }
 
-
+#if canImport(Darwin)
 extension URLSession: PowerSyncUrlSession {
     typealias Response = AsyncBytes
 
@@ -27,6 +34,7 @@ extension URLSession: PowerSyncUrlSession {
         return (response as! HTTPURLResponse, data)
     }
 }
+#endif
 
 extension PowerSyncUrlSession {
     var client: HttpClient {

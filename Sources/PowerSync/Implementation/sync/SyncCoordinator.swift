@@ -33,8 +33,12 @@ actor SyncCoordinator {
         }
 
         func defaultHttpClient() -> HttpClient {
+#if canImport(Darwin)
             let session = options.clientConfiguration?.urlSession ?? .shared
             return session.client
+#else
+            return AsyncHTTPClientTransport.shared.client
+#endif
         }
 
         let client = client ?? defaultHttpClient()
