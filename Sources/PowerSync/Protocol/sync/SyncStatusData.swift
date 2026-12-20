@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// A protocol representing the synchronization status of a system, providing various indicators and error states.
 public protocol SyncStatusData: Sendable {

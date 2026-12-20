@@ -1,5 +1,4 @@
 
-import Combine
 import Foundation
 
 /// A watched attachment record item.

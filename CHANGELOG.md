@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add experimental Linux support for the `PowerSync` and `PowerSyncGRDB` products. The core extension
+  is loaded from a fork of `powersync-sqlite-core-swift` that also packages it for Linux, and the
+  sync client streams over AsyncHTTPClient there, where `SyncClientConfiguration.urlSession` is not
+  available.
+
 ## 1.17.3
 
 - Update the PowerSync core extension to [0.5.5](https://github.com/powersync-ja/powersync-sqlite-core/releases/tag/v0.5.5).

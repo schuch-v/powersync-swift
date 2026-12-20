@@ -1,5 +1,8 @@
 import AsyncAlgorithms
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import PowerSync
 import Testing
 
@@ -520,10 +523,10 @@ class InMemorySyncIntegrationTests {
 
             let checkpoint = try await db.requestCheckpoint()
 
-            // The connect-time seed consumes request ID 1, so this request is ID 2.
-            try await waitUntil(attempts: 5) {
-                checkpointRequests.count(of: 2) >= 2
-            }
+            // The connect-time seed consumes request ID 1, so this request is ID 2. The retry
+            // loop posts it again after the configured delay, until it is applied. The timeout
+            // only bounds how long a missing retry takes to fail the test.
+            try await checkpointRequests.waitForPosts(of: 2, count: 2, timeout: 5)
 
             try await channel.pushLine(.fullCheckpoint(Checkpoint(
                 last_op_id: "0",
@@ -532,7 +535,7 @@ class InMemorySyncIntegrationTests {
             )))
             try await channel.pushLine(.checkpointComplete(lastOpId: "0"))
 
-            try await checkpoint.waitForSync(timeout: 1)
+            try await checkpoint.waitForSync(timeout: 5)
             try #require(checkpoint.hasSynced)
         }
     }
@@ -2587,6 +2590,7 @@ private final class CheckpointRequestRecorder: @unchecked Sendable {
     }
 
     private let requests = Mutex<[RecordedRequest]>([])
+    private let posted = BroadcastStream<Int64>()
 
     var ids: [Int64] {
         requests.withLock { $0.map(\.id) }
@@ -2618,7 +2622,25 @@ private final class CheckpointRequestRecorder: @unchecked Sendable {
                     timestamp: ProcessInfo.processInfo.systemUptime
                 ))
             }
+            self.posted.dispatch(event: request.requestId)
             return try await response(request)
+        }
+    }
+
+    /// Waits until `requestId` has been posted `count` times, and throws ``TimedOutError`` if
+    /// that takes longer than `timeout`.
+    func waitForPosts(of requestId: Int64, count: Int, timeout: TimeInterval) async throws {
+        try await withTimeout(seconds: timeout) {
+            // Subscribe first, so a post that happens in between is not missed.
+            let posted = self.posted.subscribe()
+            if self.count(of: requestId) >= count {
+                return
+            }
+            for await id in posted where id == requestId {
+                if self.count(of: requestId) >= count {
+                    return
+                }
+            }
         }
     }
 }

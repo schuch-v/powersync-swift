@@ -121,6 +121,54 @@ Feel free to use the `DatabasePool` for view logic and the `PowerSyncDatabase` f
 - This integration currently requires statically linking PowerSync and GRDB.
 - This implementation requires defining the PowerSync Schema and GRDB data types. This results in some duplication.
 
+## Linux
+
+The `PowerSync` and `PowerSyncGRDB` products build and run on Linux x86-64 with glibc. This support
+is experimental: only x86-64 with glibc has been run, and the core extension is also packaged for
+AArch64 but has not been run there.
+
+Requirements:
+
+- A Swift 6.2.3 or later toolchain. The core extension package selects its Linux build from a
+  version-specific manifest, which older toolchains ignore, and the HTTP transport's dependencies
+  need Swift 6.2.3. Builds and tests have been verified with Swift 6.2.3 and 6.4.3.
+- `libsqlite3-dev` for `PowerSyncGRDB`: it supplies the SQLite headers and link flags that GRDB's
+  system library target asks for. GRDB and PowerSync still resolve to one effective SQLite in the
+  tested, statically linked binaries (the copy PowerSync vendors), which is what makes the core
+  extension available on GRDB's connections.
+- `zlib1g-dev`, which the HTTP transport's dependencies link.
+
+Differences from Apple platforms:
+
+- **No custom `URLSession`.** `SyncClientConfiguration.urlSession` and its initializer parameter do
+  not exist on Linux. The SDK streams over [AsyncHTTPClient](https://github.com/swift-server/async-http-client)
+  instead, which is resolved as a dependency when the package is built on Linux. It follows
+  redirects only within the origin of the original request (same scheme, host and port), so
+  credentials and the request body are never replayed to another server and an `https` request is
+  never redirected to `http`. It fails a request after 60 seconds without data, like
+  `URLSession.shared`. It does not negotiate compression, and it cannot be customized.
+- **Logging.** `PrintLogWriter` writes to standard output. Its `subsystem` and `category` are only
+  used by `os.Logger` on Apple platforms.
+- **Cross-process changes.** There are no Darwin notifications on Linux. Processes sharing a
+  database signal each other through an empty marker file in a per-user runtime directory
+  (`$XDG_RUNTIME_DIR/powersync`, or `/tmp/powersync-<uid>` when that is not set): a write opens
+  and closes the marker, and listeners watch that directory with inotify. The processes have to
+  run as the same user, with the same runtime directory (owned by that user, mode 0700), on a
+  filesystem inotify can watch. It does not work across users, or on Windows mounts under WSL.
+  When the runtime directory cannot be used, the SDK logs a warning and changes from other
+  processes do not wake `watch` queries. The runtime directory has to stay where it is: if it
+  is moved, deleted or replaced, a listener keeps watching the directory it was armed on and
+  sees no further signals until the database is reopened. Every process also has to open the
+  database with the same absolute path: two paths that reach the same file through a symlink
+  do not share a marker. A process that has not read the update log for 15 seconds re-queries
+  every watched table once on the next signal, since rows older than that may have been
+  pruned. Pools supplied to `openPowerSyncWithGRDB` neither signal nor record cross-process
+  updates.
+
+`Package.resolved` is shared between platforms and carries the pins of the Linux-only
+dependencies. Resolving on Linux adds them and resolving on macOS prunes them again, so commit
+the lockfile only when a pin itself changes.
+
 ## Attachments
 
 See the attachments [README](./Sources/PowerSync/attachments/README.md) for more information.

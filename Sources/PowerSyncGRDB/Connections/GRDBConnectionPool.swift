@@ -1,7 +1,6 @@
 import Foundation
 import GRDB
 import PowerSync
-import SQLite3
 
 /// Adapts a GRDB `DatabasePool` for use with the PowerSync SDK.
 ///
