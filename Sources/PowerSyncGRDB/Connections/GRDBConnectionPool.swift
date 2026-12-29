@@ -14,26 +14,20 @@ import PowerSync
 actor GRDBConnectionPool: SQLiteConnectionPoolProtocol {
     let pool: DatabasePool
 
-    let tableUpdates: AsyncStream<Set<String>>
-    private var tableUpdatesContinuation: AsyncStream<Set<String>>.Continuation?
+    private let tableUpdatesStream = BroadcastStream<Set<String>>()
+
+    nonisolated var tableUpdates: AsyncStream<Set<String>> {
+        tableUpdatesStream.subscribe()
+    }
 
     init(
         pool: DatabasePool
     ) {
         self.pool = pool
-        // Cannot capture Self before initializing all properties
-        var tempContinuation: AsyncStream<Set<String>>.Continuation?
-        tableUpdates = AsyncStream { continuation in
-            tempContinuation = continuation
-            pool.add(
-                transactionObserver: PowerSyncTransactionObserver { updates in
-                    // push the update
-                    continuation.yield(updates)
-                },
-                extent: .databaseLifetime
-            )
-        }
-        tableUpdatesContinuation = tempContinuation
+        pool.add(
+            transactionObserver: PowerSyncTransactionObserver(onChange: tableUpdatesStream.dispatch),
+            extent: .databaseLifetime
+        )
     }
 
     func read<T: Sendable>(
@@ -60,7 +54,7 @@ actor GRDBConnectionPool: SQLiteConnectionPoolProtocol {
         }
 
         if !updates.isEmpty {
-            tableUpdatesContinuation?.yield(updates)
+            tableUpdatesStream.dispatch(event: updates)
 
             // Notify GRDB, this needs to be a write (transaction)
             try await pool.write { database in

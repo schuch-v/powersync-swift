@@ -183,6 +183,43 @@ final class GRDBTests: XCTestCase {
         XCTAssert(petsWithUsers[0].user.name == "Bob")
     }
 
+    func testTableUpdatesSurviveSubscriberCancellation() async throws {
+        let connections = try XCTUnwrap(database as? PowerSyncDatabaseImpl).pool
+        let existing = connections.tableUpdates
+
+        // Disconnect cancels the upload loop's subscription while the database stays open.
+        let first = connections.tableUpdates
+        let upload = Task {
+            for await _ in first {}
+        }
+        upload.cancel()
+        await upload.value
+
+        let reconnected = connections.tableUpdates
+        let received = XCTestExpectation(description: "Both subscribers receive both writes")
+        received.expectedFulfillmentCount = 2
+        let subscribers = [existing, reconnected].map { updates in
+            Task {
+                var crud = updates.filter { $0.contains("ps_crud") }.makeAsyncIterator()
+                let fromGRDB = await crud.next()
+                let fromPowerSync = await crud.next()
+                XCTAssertTrue(fromGRDB?.contains("ps_data__users") == true)
+                XCTAssertTrue(fromPowerSync?.contains("ps_data__pets") == true)
+                received.fulfill()
+            }
+        }
+        defer { subscribers.forEach { $0.cancel() } }
+
+        try await pool.write { db in
+            try User(id: "owner", name: "Bob").insert(db)
+        }
+        try await database.execute(
+            sql: "INSERT INTO pets(id, name, owner_id) VALUES('pet', 'Fido', 'owner')",
+            parameters: []
+        )
+        await fulfillment(of: [received], timeout: 5)
+    }
+
     func testPowerSyncUpdates() async throws {
         let expectation = XCTestExpectation(description: "Watch changes")
 

@@ -1,6 +1,8 @@
 /// Dispatches events to a number of listeners as an ``AsyncStream``.
-final class BroadcastStream<T: Sendable>: Sendable {
+package final class BroadcastStream<T: Sendable>: Sendable {
     private let listeners: Mutex<Set<BroadcastStreamListener<T>>> = Mutex([])
+
+    package init() {}
 
     private func register(continuation: AsyncStream<T>.Continuation) {
         let listener = BroadcastStreamListener(continuation: continuation)
@@ -13,14 +15,14 @@ final class BroadcastStream<T: Sendable>: Sendable {
         }
     }
 
-    func dispatch(event: T) {
+    package func dispatch(event: T) {
         let listeners = self.listeners.withLock { Array($0) }
         for listener in listeners {
             listener.continuation.yield(event)
         }
     }
 
-    func subscribe(
+    package func subscribe(
         bufferingPolicy: AsyncStream<T>.Continuation.BufferingPolicy = .unbounded,
         addInitial: T? = nil
     ) -> AsyncStream<T> {
